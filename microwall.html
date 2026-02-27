@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Micro Wallpaper Studio</title>
+
+<style>
+:root{
+  --bg:#0b0b0f;
+  --panel:#111118;
+  --border:#1f1f28;
+  --text:#eaeaf0;
+  --muted:#8c8c9a;
+  --accent:#6c5ce7;
+}
+
+*{box-sizing:border-box}
+
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:system-ui,-apple-system,sans-serif;
+  overflow-x:hidden;
+}
+
+/* ===== ANIMATIONS ===== */
+
+@keyframes fadeUp{
+  from{opacity:0; transform:translateY(10px)}
+  to{opacity:1; transform:translateY(0)}
+}
+
+@keyframes glow{
+  0%{box-shadow:0 0 0px var(--accent)}
+  50%{box-shadow:0 0 12px var(--accent)}
+  100%{box-shadow:0 0 0px var(--accent)}
+}
+
+/* ===== HEADER ===== */
+
+header{
+  padding:20px;
+  border-bottom:1px solid var(--border);
+  font-weight:600;
+  font-size:18px;
+  animation:fadeUp .6s ease;
+}
+
+.subtitle{
+  font-size:13px;
+  color:var(--muted);
+  margin-top:4px;
+}
+
+/* ===== LAYOUT ===== */
+
+main{
+  display:flex;
+  flex-direction:column;
+  min-height:100vh;
+}
+
+@media(min-width:1000px){
+  main{flex-direction:row}
+}
+
+#controls{
+  width:100%;
+  background:var(--panel);
+  border-right:1px solid var(--border);
+  padding:24px;
+  animation:fadeUp .8s ease;
+}
+
+@media(min-width:1000px){
+  #controls{width:360px}
+}
+
+.section{
+  margin-bottom:28px;
+}
+
+label{
+  display:block;
+  font-size:12px;
+  margin-bottom:6px;
+  color:var(--muted);
+}
+
+input[type="range"],
+input[type="number"],
+input[type="file"],
+select{
+  width:100%;
+  background:#181821;
+  border:1px solid var(--border);
+  color:white;
+  padding:6px;
+}
+
+button{
+  width:100%;
+  padding:10px;
+  margin-top:10px;
+  background:black;
+  border:1px solid var(--accent);
+  color:white;
+  cursor:pointer;
+  transition:.2s;
+}
+
+button:hover{
+  background:#151520;
+  animation:glow 1.2s infinite;
+}
+
+/* ===== PREVIEW ===== */
+
+#preview{
+  flex:1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:black;
+  padding:20px;
+  animation:fadeUp 1s ease;
+}
+
+canvas{
+  max-width:100%;
+  height:auto;
+  border:1px solid var(--border);
+  transition:.3s;
+}
+
+/* ===== FOOTER ===== */
+
+footer{
+  padding:20px;
+  border-top:1px solid var(--border);
+  font-size:12px;
+  color:var(--muted);
+  text-align:center;
+}
+
+.guide{
+  font-size:13px;
+  line-height:1.6;
+  color:var(--muted);
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  Micro Wallpaper Maker
+  <div class="subtitle">Create ultra-micro tiled wallpapers</div>
+</header>
+
+<main>
+
+  <div id="controls">
+
+    <div class="section">
+      <label>Upload Image (PNG recommended)</label>
+      <input type="file" id="imageUpload" accept="image/*">
+    </div>
+
+    <div class="section">
+      <label>Resolution Preset</label>
+      <select id="preset">
+        <option value="custom">Custom</option>
+        <option value="1080x2400">Phone (1080×2400)</option>
+        <option value="1920x1080" selected>Laptop (1920×1080)</option>
+        <option value="2560x1440">2K</option>
+        <option value="3840x2160">4K</option>
+      </select>
+    </div>
+
+    <div class="section">
+      <label>Width</label>
+      <input type="number" id="width" value="1920">
+      <label style="margin-top:10px;">Height</label>
+      <input type="number" id="height" value="1080">
+    </div>
+
+    <div class="section">
+      <label>Density (lower = more micro)</label>
+      <input type="range" id="density" min="5" max="120" value="20">
+    </div>
+
+    <div class="section">
+      <label>Dark Overlay</label>
+      <input type="range" id="dark" min="0" max="80" value="10">
+    </div>
+
+    <button onclick="render()">Render Wallpaper</button>
+    <button onclick="download()">Download PNG</button>
+
+    <div class="section guide">
+      <strong>User Guide:</strong><br>
+      • Upload Image <br>
+      • Select preset <br>
+      • Choose density <br>
+      • Click on Render <br>
+      • Download <br>
+      • Lower density → smaller tiles → more hidden.<br>
+    </div>
+
+  </div>
+
+  <div id="preview">
+    <canvas id="canvas"></canvas>
+  </div>
+
+</main>
+
+<footer>
+    Created by Kavy Tiwari.
+</footer>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+let img = new Image();
+let imageLoaded = false;
+
+/* ===== Upload ===== */
+
+document.getElementById("imageUpload").addEventListener("change", e=>{
+  const reader = new FileReader();
+  reader.onload = event=>{
+    img.onload = ()=>{
+      imageLoaded = true;
+      render();
+    };
+    img.src = event.target.result;
+  };
+  reader.readAsDataURL(e.target.files[0]);
+});
+
+/* ===== Presets ===== */
+
+document.getElementById("preset").addEventListener("change", e=>{
+  if(e.target.value !== "custom"){
+    const [w,h] = e.target.value.split("x");
+    document.getElementById("width").value = w;
+    document.getElementById("height").value = h;
+  }
+});
+
+/* ===== Render ===== */
+
+function render(){
+  if(!imageLoaded) return;
+
+  const WIDTH = parseInt(document.getElementById("width").value);
+  const HEIGHT = parseInt(document.getElementById("height").value);
+  const density = parseInt(document.getElementById("density").value);
+  const dark = parseInt(document.getElementById("dark").value)/100;
+
+  const dpr = window.devicePixelRatio || 1;
+
+  canvas.width = WIDTH * dpr;
+  canvas.height = HEIGHT * dpr;
+  canvas.style.width = WIDTH+"px";
+  canvas.style.height = HEIGHT+"px";
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+
+  ctx.clearRect(0,0,WIDTH,HEIGHT);
+
+  const aspect = img.width/img.height;
+  const tileW = density;
+  const tileH = density/aspect;
+
+  for(let x=0;x<WIDTH;x+=tileW){
+    for(let y=0;y<HEIGHT;y+=tileH){
+      ctx.drawImage(img,0,0,img.width,img.height,x,y,tileW,tileH);
+    }
+  }
+
+  ctx.fillStyle="rgba(0,0,0,"+dark+")";
+  ctx.fillRect(0,0,WIDTH,HEIGHT);
+}
+
+/* ===== Download ===== */
+
+function download(){
+  const link=document.createElement("a");
+  link.download="micro_wallpaper.png";
+  link.href=canvas.toDataURL("image/png");
+  link.click();
+}
+</script>
+
+</body>
+</html>
